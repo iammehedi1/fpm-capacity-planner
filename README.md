@@ -134,10 +134,11 @@ Parsers are tested on synthetic fixtures: PHP-FPM `/status?json&full` output in 
 
 ## Related tools
 
-- [slowlog-lens](https://github.com/iammehedi1/slowlog-lens): read PHP-FPM slow logs.
-- [nginx-wp-lint](https://github.com/iammehedi1/nginx-wp-lint): lint nginx configs for WordPress.
-- [wp-incident-lab](https://github.com/iammehedi1/wp-incident-lab): reproducible WordPress incident drills.
-- [wp-hosting-doctor](https://github.com/iammehedi1/wp-hosting-doctor): WordPress hosting health checks.
+- [slowlog-lens](https://github.com/iammehedi1/slowlog-lens): WordPress-aware PHP-FPM slowlog analyzer that attributes slow requests to plugins; use it first when the question is whether the pool or a plugin is causing the waits.
+- [wp-hosting-doctor](https://github.com/iammehedi1/wp-hosting-doctor): Read-only WP-CLI checks for autoload size, object cache, cron and memory limits; use it to confirm server state and worker memory inputs before sizing a pool.
+- [nginx-wp-lint](https://github.com/iammehedi1/nginx-wp-lint): WordPress-aware nginx config linter; use it to check `fastcgi_read_timeout`, buffers and FastCGI wiring against the pool settings you plan.
+- [wp-incident-lab](https://github.com/iammehedi1/wp-incident-lab): Docker lab that reproduces five WordPress outages, including a 504 from a saturated PHP-FPM pool; use it to validate the planned `pm.max_children` under load.
+- [wordpress-vps-blueprint](https://github.com/iammehedi1/wordpress-vps-blueprint): Ansible roles that size per-site PHP-FPM pools from host RAM using the same capacity arithmetic; use it when the pool plan needs to become a multi-site VPS configuration.
 
 ## License
 

@@ -12,15 +12,16 @@
     "node": ">=22"
   },
   "scripts": {
-    "build": "tsc && node scripts/build-site.mjs",
-    "typecheck": "tsc --noEmit",
+    "build": "tsc && tsc -p tsconfig.web.json && node scripts/build-site.mjs",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.web.json",
     "test": "tsc && node --test dist/test/*.test.js",
     "test:e2e": "playwright test",
     "serve": "node scripts/serve.mjs",
-    "cli": "node dist/src/cli.js"
+    "cli": "node dist/src/cli.js",
+    "validate": "tsc && node dist/scripts/validate.js > /dev/null"
   },
   "devDependencies": {
-    "@playwright/test": "^1.66.0",
+    "@playwright/test": "^1.65.2",
     "@types/node": "^26.6.12",
     "esbuild": "^0.28.2",
     "typescript": "^7.0.2"

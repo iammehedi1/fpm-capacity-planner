@@ -1,0 +1,127 @@
+{
+  "generatedBy": "scripts/validate.ts (npm run validate); deterministic, regenerated and diffed in CI",
+  "erlangPublishedExample": {
+    "source": "US patent 5,185,780 worked example and the Call Centre Helper Erlang C article: 100 calls per 30 min, 180 s handle time (10 Erlangs)",
+    "rows": [
+      {
+        "workers": 11,
+        "pWait": 0.6821,
+        "serviceLevel20s": 0.39,
+        "computedPWait": 0.682118,
+        "computedServiceLevel20s": 0.389614,
+        "computedMeanWaitSeconds": 122.781
+      },
+      {
+        "workers": 12,
+        "pWait": 0.4494,
+        "serviceLevel20s": 0.64,
+        "computedPWait": 0.449388,
+        "computedServiceLevel20s": 0.640158,
+        "computedMeanWaitSeconds": 40.4449
+      },
+      {
+        "workers": 13,
+        "pWait": 0.285,
+        "serviceLevel20s": 0.796,
+        "computedPWait": 0.28527,
+        "computedServiceLevel20s": 0.795595,
+        "computedMeanWaitSeconds": 17.1162
+      },
+      {
+        "workers": 14,
+        "pWait": 0.174,
+        "serviceLevel20s": 0.888,
+        "computedPWait": 0.174132,
+        "computedServiceLevel20s": 0.88835,
+        "computedMeanWaitSeconds": 7.83594
+      }
+    ]
+  },
+  "erlangExactReference": {
+    "source": "scripts/erlang_reference.py (Python Fraction, summation form; independent of the TypeScript Erlang B recursion)",
+    "cases": 18,
+    "maxRelativeError": 1.0295330685666605e-15
+  },
+  "simulationConvergence": {
+    "model": "M/M/12, lambda 40/s, mean service 250 ms (offered load 10)",
+    "erlangMeanWaitMs": 56.1735,
+    "erlangPWait": 0.449388,
+    "rows": [
+      {
+        "requests": 10000,
+        "seeds": 5,
+        "meanWaitMs": [
+          48.9587,
+          77.7321,
+          63.4881,
+          64.8904,
+          74.9863
+        ],
+        "pWait": [
+          0.431724,
+          0.499382,
+          0.471701,
+          0.496749,
+          0.494766
+        ],
+        "meanAbsRelErrorMeanWait": 0.226504
+      },
+      {
+        "requests": 100000,
+        "seeds": 5,
+        "meanWaitMs": [
+          61.843,
+          54.6376,
+          60.2252,
+          55.7716,
+          56.531
+        ],
+        "pWait": [
+          0.468157,
+          0.440496,
+          0.457754,
+          0.45599,
+          0.446282
+        ],
+        "meanAbsRelErrorMeanWait": 0.0427832
+      },
+      {
+        "requests": 1000000,
+        "seeds": 5,
+        "meanWaitMs": [
+          55.7491,
+          53.9993,
+          56.9228,
+          55.299,
+          54.8618
+        ],
+        "pWait": [
+          0.446131,
+          0.442382,
+          0.448357,
+          0.449788,
+          0.445853
+        ],
+        "meanAbsRelErrorMeanWait": 0.0197038
+      }
+    ]
+  },
+  "pollaczekKhinchine": {
+    "model": "M/G/1, lognormal service p50 100 ms p95 250 ms, utilization 0.75",
+    "requests": 1001127,
+    "exactMeanWaitMs": 238.917,
+    "simulatedMeanWaitMs": 238.314,
+    "relativeError": 0.00252456
+  },
+  "erlangVersusSimulation": {
+    "scenario": "planner defaults: 43.2 req/s to PHP, p50 160 ms, p95 900 ms, 2x burst for 60 s, target p95 wait 100 ms",
+    "erlangWorkers": 16,
+    "simulationWorkers": 29,
+    "atErlangCount": {
+      "erlangP95WaitMs": 97.5755,
+      "simSteadyP95WaitMs": 124.457,
+      "simBurstP95WaitMs": 9867.23,
+      "simBurstErrorShare": 0.237997
+    }
+  }
+}

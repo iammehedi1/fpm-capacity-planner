@@ -1,0 +1,410 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>fpm-capacity-planner: PHP-FPM pool sizing with a queueing model</title>
+<meta name="description" content="Size pm.max_children from memory, traffic and PHP service times. Erlang C plus a seeded queue simulation with bursts, listen backlog and timeouts. Runs locally in your browser.">
+<meta name="theme-color" content="#0b5d45">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/overpass-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="styles.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="band">
+  <div class="band-inner">
+    <div class="ident">
+      <h1>fpm-capacity-planner</h1>
+      <p>PHP-FPM pool sizing from memory, traffic and service times, with Erlang C and a seeded queue simulation. Everything runs in this tab; nothing is uploaded.</p>
+    </div>
+    <nav class="tabs" role="tablist" aria-label="Views">
+      <button role="tab" id="tab-planner" aria-controls="planner" aria-selected="true">Planner</button>
+      <button role="tab" id="tab-replay" aria-controls="replay" aria-selected="false" tabindex="-1">Log replay</button>
+      <button role="tab" id="tab-notes" aria-controls="notes" aria-selected="false" tabindex="-1">Model notes</button>
+    </nav>
+    <a class="repo" href="https://github.com/iammehedi1/fpm-capacity-planner">Source and CLI on GitHub</a>
+  </div>
+</header>
+
+<main id="main" tabindex="-1">
+
+<!-- ============================== PLANNER ============================== -->
+<section id="planner" role="tabpanel" aria-labelledby="tab-planner" class="panel planner">
+  <form id="inputs" class="inputs" novalidate aria-label="Planner inputs">
+    <p class="sample-note"><b>Sample values:</b> a synthetic 16 GiB WooCommerce server. Replace them with your measurements.</p>
+    <button type="button" class="btn quiet inputs-toggle" id="inputs-toggle" aria-expanded="true" aria-controls="inputs-body">Hide the inputs</button>
+    <div id="inputs-body" class="inputs-body">
+    <a class="jump" href="#results">Jump to the recommendation</a>
+
+    <fieldset>
+      <legend>Server memory</legend>
+      <div class="field">
+        <label for="ram">Total RAM</label>
+        <div class="unit"><input id="ram" name="ram" type="number" inputmode="decimal" min="0.25" step="0.25" required><span>GiB</span></div>
+      </div>
+      <div class="reserved" id="reserved">
+        <p class="sub" id="reserved-label">Reserved for everything except this pool</p>
+        <ul id="reserved-list" aria-labelledby="reserved-label"></ul>
+        <button type="button" class="btn quiet" id="reserved-add">Add reserved item</button>
+      </div>
+      <div class="field">
+        <label for="workerMiB">Memory per worker</label>
+        <div class="unit"><input id="workerMiB" name="workerMiB" type="number" inputmode="decimal" min="1" step="1" required aria-describedby="workerMiB-help"><span>MiB</span></div>
+        <p class="help" id="workerMiB-help">Plan with a high percentile: workers grow until <code>pm.max_requests</code> recycles them.</p>
+      </div>
+      <div class="field">
+        <label for="workerMetric">Measured as</label>
+        <select id="workerMetric" name="workerMetric">
+          <option value="pss">PSS (smem): shared pages split across workers</option>
+          <option value="rss">RSS (ps): shared pages counted in every worker</option>
+          <option value="uss">USS: private pages only</option>
+          <option value="manual">Estimate</option>
+        </select>
+      </div>
+      <details class="paste" id="mem-paste">
+        <summary>Paste <code>ps</code> or <code>smem</code> output</summary>
+        <label for="mem-text" class="sub">Output of <code>smem -P php-fpm</code> or <code>ps -C php-fpm8.3 -o pid,rss,cmd</code></label>
+        <textarea id="mem-text" rows="6" spellcheck="false" autocomplete="off"></textarea>
+        <div class="paste-actions">
+          <button type="button" class="btn quiet" id="mem-sample">Load example</button>
+          <button type="button" class="btn" id="mem-use" disabled>Use p95</button>
+        </div>
+        <p class="parse-result" id="mem-result" role="status" aria-live="polite"></p>
+      </details>
+    </fieldset>
+
+    <fieldset>
+      <legend>Traffic at the busiest hour</legend>
+      <div class="grid2">
+        <div class="field">
+          <label for="peakRps">All requests</label>
+          <div class="unit"><input id="peakRps" name="peakRps" type="number" inputmode="decimal" min="0.01" step="any" required><span>req/s</span></div>
+        </div>
+        <div class="field">
+          <label for="uncached">Reach PHP</label>
+          <div class="unit"><input id="uncached" name="uncached" type="number" inputmode="decimal" min="0.1" max="100" step="any" required><span>%</span></div>
+        </div>
+        <div class="field">
+          <label for="growth">Growth to plan for</label>
+          <div class="unit"><input id="growth" name="growth" type="number" inputmode="decimal" min="0" step="any" required><span>%</span></div>
+        </div>
+      </div>
+      <div class="grid2">
+        <div class="field">
+          <label for="burstMultiplier">Burst rate</label>
+          <div class="unit"><input id="burstMultiplier" name="burstMultiplier" type="number" inputmode="decimal" min="1" step="0.1" required aria-describedby="burst-help"><span>&times;</span></div>
+        </div>
+        <div class="field">
+          <label for="burstSeconds">Burst length</label>
+          <div class="unit"><input id="burstSeconds" name="burstSeconds" type="number" inputmode="numeric" min="1" step="1" required><span>s</span></div>
+        </div>
+      </div>
+      <p class="help" id="burst-help">A newsletter, a sale start or a cache purge. 1&times; turns the burst off.</p>
+    </fieldset>
+
+    <fieldset>
+      <legend>PHP service time</legend>
+      <div class="grid2">
+        <div class="field">
+          <label for="p50">Median (p50)</label>
+          <div class="unit"><input id="p50" name="p50" type="number" inputmode="decimal" min="1" step="any" required><span>ms</span></div>
+        </div>
+        <div class="field">
+          <label for="p95">p95</label>
+          <div class="unit"><input id="p95" name="p95" type="number" inputmode="decimal" min="1" step="any" required><span>ms</span></div>
+        </div>
+      </div>
+      <p class="help">From <code>$upstream_response_time</code> in the access log, or the Log replay tab. Fitted as a lognormal.</p>
+    </fieldset>
+
+    <fieldset>
+      <legend>CPU</legend>
+      <div class="grid2">
+        <div class="field">
+          <label for="cpuCores">Cores</label>
+          <div class="unit"><input id="cpuCores" name="cpuCores" type="number" inputmode="numeric" min="1" step="1" required><span>vCPU</span></div>
+        </div>
+        <div class="field">
+          <label for="cpuShare">PHP time on CPU</label>
+          <div class="unit"><input id="cpuShare" name="cpuShare" type="number" inputmode="decimal" min="0" max="100" step="any" required aria-describedby="cpu-help"><span>%</span></div>
+        </div>
+      </div>
+      <p class="help" id="cpu-help">The rest waits on MySQL, Redis or HTTP calls. FPM status reports it as <code>last request cpu</code>.</p>
+    </fieldset>
+
+    <fieldset>
+      <legend>Timeouts and queue</legend>
+      <div class="grid2">
+        <div class="field">
+          <label for="terminateTimeout"><code>request_<wbr>terminate_<wbr>timeout</code></label>
+          <div class="unit"><input id="terminateTimeout" name="terminateTimeout" type="number" inputmode="numeric" min="0" step="1" required><span>s</span></div>
+        </div>
+        <div class="field">
+          <label for="readTimeout"><code>fastcgi_<wbr>read_<wbr>timeout</code></label>
+          <div class="unit"><input id="readTimeout" name="readTimeout" type="number" inputmode="numeric" min="1" step="1" required><span>s</span></div>
+        </div>
+        <div class="field">
+          <label for="backlog"><code>listen.backlog</code></label>
+          <div class="unit"><input id="backlog" name="backlog" type="number" inputmode="numeric" min="1" step="1" required><span>req</span></div>
+        </div>
+        <div class="field">
+          <label for="pools">Pools on this server</label>
+          <div class="unit"><input id="pools" name="pools" type="number" inputmode="numeric" min="1" step="1" required><span>pools</span></div>
+        </div>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Target</legend>
+      <div class="grid2">
+        <div class="field">
+          <label for="targetP95Wait">p95 queue wait</label>
+          <div class="unit"><input id="targetP95Wait" name="targetP95Wait" type="number" inputmode="decimal" min="1" step="any" required><span>ms</span></div>
+        </div>
+        <div class="field">
+          <label for="max504">502/504 at most</label>
+          <div class="unit"><input id="max504" name="max504" type="number" inputmode="decimal" min="0" max="50" step="any" required><span>%</span></div>
+        </div>
+        <div class="field">
+          <label for="poolName">Pool name</label>
+          <input id="poolName" name="poolName" type="text" pattern="[A-Za-z0-9_.\-]+" maxlength="40" required autocomplete="off" spellcheck="false">
+        </div>
+        <div class="field">
+          <label for="seed">Simulation seed</label>
+          <input id="seed" name="seed" type="number" inputmode="numeric" min="1" step="1" required>
+        </div>
+      </div>
+    </fieldset>
+
+    <details class="paste" id="status-paste">
+      <summary>Fill from PHP-FPM <code>/status?json&amp;full</code></summary>
+      <label for="status-text" class="sub">Paste the JSON. Service times, CPU share, backlog and pool name are read from it.</label>
+      <textarea id="status-text" rows="5" spellcheck="false" autocomplete="off"></textarea>
+      <div class="paste-actions">
+        <button type="button" class="btn quiet" id="status-sample">Load example</button>
+        <button type="button" class="btn" id="status-use" disabled>Apply measured values</button>
+      </div>
+      <p class="parse-result" id="status-result" role="status" aria-live="polite"></p>
+    </details>
+
+    <div class="form-actions">
+      <button type="button" class="btn quiet" id="reset">Reset to the example</button>
+    </div>
+    </div>
+  </form>
+
+  <div class="results" id="results" aria-busy="true" tabindex="-1">
+    <p class="runstate" id="runstate" role="status" aria-live="polite">Computing the first plan</p>
+
+    <div class="headline">
+      <div class="sign" id="sign">
+        <div class="sign-face">
+          <p class="sign-mode"><span class="k">pm</span> <span id="s-pm">-</span></p>
+          <p class="sign-main"><span class="k">pm.max_children</span> <span class="v" id="s-max">-</span></p>
+          <dl class="sign-rows" id="s-rows"></dl>
+          <div class="sign-actions">
+            <button type="button" class="btn on-sign" id="copy-config">Copy pool config</button>
+            <button type="button" class="btn on-sign ghost" id="copy-link">Copy share link</button>
+          </div>
+        </div>
+      </div>
+      <div class="verdict">
+        <h2 id="verdict-title">Recommendation</h2>
+        <ul class="findings" id="findings"></ul>
+      </div>
+    </div>
+
+    <section class="derivation" aria-labelledby="deriv-h">
+      <h2 id="deriv-h">How the number was derived</h2>
+      <dl class="figures" id="figures"></dl>
+    </section>
+
+    <figure class="exhibit" id="ex-wait">
+      <figcaption><span class="ex-n">Exhibit 1</span> Share of requests that wait for a worker, by <code>pm.max_children</code></figcaption>
+      <div class="legend" id="lg-wait"></div>
+      <div class="chart" id="ch-pwait"></div>
+      <p class="chart-note">Erlang C assumes exponential service times and a constant rate. The simulation uses your lognormal service times, timeouts and backlog; the burst series counts only requests that arrive during the burst.</p>
+    </figure>
+
+    <figure class="exhibit" id="ex-p95">
+      <figcaption><span class="ex-n">Exhibit 2</span> p95 queue wait by <code>pm.max_children</code>, log scale</figcaption>
+      <div class="legend" id="lg-p95"></div>
+      <div class="chart" id="ch-p95"></div>
+    </figure>
+
+    <figure class="exhibit" id="ex-mem">
+      <figcaption><span class="ex-n">Exhibit 3</span> Memory at the recommended pool size</figcaption>
+      <div class="membar" id="membar"></div>
+    </figure>
+
+    <section class="table-wrap" aria-labelledby="tbl-h">
+      <h2 id="tbl-h">Every candidate pool size</h2>
+      <p class="help">The data behind Exhibits 1 and 2. Same arrivals and service draws for every row (common random numbers), so rows differ only by worker count.</p>
+      <div class="scroll" tabindex="0" role="region" aria-labelledby="tbl-h">
+        <table id="rows">
+          <thead>
+            <tr>
+              <th scope="col">Workers</th>
+              <th scope="col">Memory</th>
+              <th scope="col">Erlang C P(wait)</th>
+              <th scope="col">Erlang C p95</th>
+              <th scope="col">Sim P(wait)</th>
+              <th scope="col">Sim p95</th>
+              <th scope="col">Sim p99</th>
+              <th scope="col">Burst p95</th>
+              <th scope="col">Burst 502/504</th>
+              <th scope="col">Meets target</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="config" aria-labelledby="cfg-h">
+      <div class="config-head">
+        <h2 id="cfg-h">Pool config</h2>
+        <button type="button" class="btn quiet" id="copy-config-2">Copy</button>
+      </div>
+      <pre class="code" tabindex="0" aria-labelledby="cfg-h"><code id="config"></code></pre>
+      <p class="help" id="simmeta"></p>
+    </section>
+  </div>
+</section>
+
+<!-- ============================== REPLAY ============================== -->
+<section id="replay" role="tabpanel" aria-labelledby="tab-replay" class="panel replay" hidden>
+  <div class="replay-controls">
+    <h2>Replay an access log</h2>
+    <p>Real arrival times and real <code>$upstream_response_time</code> values, replayed through the same queue at each pool size. Shows what a mean-rate Erlang C misses when traffic is not steady.</p>
+    <div class="source">
+      <button type="button" class="btn" id="rp-synth">Generate synthetic WooCommerce log</button>
+      <p class="help">Seeded (42): two hours from 09:00 UTC, about 230,000 lines, a 3&times; email-campaign burst at 10:00. Same generator as <code>fpm-capacity-planner sample-log</code>.</p>
+      <div class="drop" id="drop">
+        <label for="rp-file">Or choose your own log</label>
+        <input type="file" id="rp-file" accept=".log,.txt,.json,.gz,text/plain,application/gzip">
+        <p class="help">nginx combined with <code>$request_time $upstream_response_time</code> (bare or as <code>rt= urt=</code>), or JSON lines. <code>.gz</code> works. Read in this tab only, line by line.</p>
+      </div>
+    </div>
+    <div class="grid3">
+      <div class="field">
+        <label for="rp-scale">Traffic multiplier</label>
+        <div class="unit"><input id="rp-scale" type="number" inputmode="decimal" min="0.1" max="20" step="0.1" value="1" aria-describedby="rp-scale-help"><span>&times;</span></div>
+        <p class="help" id="rp-scale-help">1&times; replays the exact trace; anything else resamples it minute by minute.</p>
+      </div>
+      <div class="field">
+        <label for="rp-workers">Pool sizes</label>
+        <input id="rp-workers" type="text" value="" placeholder="auto, or 8..40:2" autocomplete="off" spellcheck="false" aria-describedby="rp-workers-help">
+        <p class="help" id="rp-workers-help">Range with step, or a list.</p>
+      </div>
+      <div class="field">
+        <label for="rp-read"><code>fastcgi_<wbr>read_<wbr>timeout</code></label>
+        <div class="unit"><input id="rp-read" type="number" inputmode="numeric" min="1" step="1" value="60"><span>s</span></div>
+      </div>
+    </div>
+    <p class="runstate" id="rp-state" role="status" aria-live="polite">No log loaded.</p>
+  </div>
+
+  <div class="replay-results" id="rp-results" hidden>
+    <dl class="figures" id="rp-figures"></dl>
+    <figure class="exhibit">
+      <figcaption><span class="ex-n">Exhibit 4</span> Requests per second reaching PHP, per minute</figcaption>
+      <div class="legend" id="lg-rate"></div>
+      <div class="chart" id="ch-rate"></div>
+      <p class="chart-note">Erlang C fed the mean rate sizes the pool for the dashed line. The queue forms in the minutes above it.</p>
+    </figure>
+    <figure class="exhibit">
+      <figcaption><span class="ex-n">Exhibit 5</span> p95 queue wait by pool size: replay against Erlang C, log scale</figcaption>
+      <div class="legend" id="lg-rp"></div>
+      <div class="chart" id="ch-rp"></div>
+      <p class="chart-note">Values Erlang C calls unbounded (rate at or above capacity) are drawn on the top edge; waits under 1 ms sit on the bottom axis.</p>
+    </figure>
+    <section class="table-wrap" aria-labelledby="rp-class-h">
+      <h3 id="rp-class-h">Where the worker time goes, by WordPress route</h3>
+      <div class="scroll" tabindex="0" role="region" aria-labelledby="rp-class-h">
+        <table id="rp-classes">
+          <thead><tr><th scope="col">Route class</th><th scope="col">Requests</th><th scope="col">To PHP</th><th scope="col">Share of PHP</th><th scope="col">p50</th><th scope="col">p95</th><th scope="col">Worker-seconds</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <p class="help" id="rp-ajax"></p>
+    </section>
+    <section class="table-wrap" aria-labelledby="rp-rows-h">
+      <h3 id="rp-rows-h">Replay results</h3>
+      <div class="scroll" tabindex="0" role="region" aria-labelledby="rp-rows-h">
+        <table id="rp-rows">
+          <thead><tr><th scope="col">Workers</th><th scope="col">P(wait)</th><th scope="col">p95 wait</th><th scope="col">p99 wait</th><th scope="col">Max wait</th><th scope="col">504</th><th scope="col">Refused</th><th scope="col">Erlang C p95, mean rate</th><th scope="col">Erlang C p95, busiest minute</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <p class="help" id="rp-errors"></p>
+    </section>
+  </div>
+</section>
+
+<!-- ============================== NOTES ============================== -->
+<section id="notes" role="tabpanel" aria-labelledby="tab-notes" class="panel notes" hidden>
+  <article class="prose">
+    <h2>Model notes</h2>
+    <p>Two models answer the same question from different assumptions. Both are shown side by side on purpose: where they disagree is the part memory-only sizing never sees.</p>
+
+    <h3 id="n-erlang">Erlang C (M/M/c)</h3>
+    <p>Requests arrive as a Poisson stream at rate &lambda; (requests per second that reach PHP: total rate &times; uncached share &times; growth). Each of <var>c</var> workers serves one request at a time; service times are exponential with mean E[S]. The offered load <var>a</var> = &lambda; E[S] is the average number of busy workers.</p>
+    <ul>
+      <li>Probability a request waits: <var>C(c, a)</var>, computed from the Erlang B recursion <var>B(k) = aB(k-1) / (k + aB(k-1))</var> and <var>C = B / (1 - (a/c)(1 - B))</var>, which stays stable for thousands of workers.</li>
+      <li>Wait given that it waits is exponential with rate <var>c/E[S] - &lambda;</var>, so P(W &gt; t) = C e<sup>-(c/E[S] - &lambda;) t</sup> and the p95 wait is ln(C / 0.05) / (c/E[S] - &lambda;) when C &gt; 5%, else 0.</li>
+      <li>E[S] is the mean of the fitted lognormal, not the median: with p50 160 ms and p95 900 ms the mean is <span id="n-mean-example">computed on load</span>. Planning with the median under-sizes the pool by itself.</li>
+    </ul>
+
+    <h3 id="n-sim">The simulation</h3>
+    <ul>
+      <li>First-come-first-served queue with <var>c</var> workers; each request takes the worker that frees first. Arrival and service times come from a seeded xoshiro128** generator, so a seed reproduces the run in the CLI and in the browser.</li>
+      <li>Service times: lognormal fitted to your p50 and p95 (&mu; = ln p50, &sigma; = ln(p95/p50) / 1.645).</li>
+      <li>Steady run: Poisson arrivals at &lambda; for at least 300 s and about 60,000 requests, first 5% discarded as warm-up. Burst run: repeated episodes of a steady stretch followed by the burst; statistics count only requests that arrive inside a burst.</li>
+      <li><code>listen.backlog</code>: an arrival that finds the backlog full is refused (nginx logs <code>connect() ... failed (11: Resource temporarily unavailable)</code> and returns 502).</li>
+      <li><code>request_terminate_timeout</code>: a request is killed after that much execution time (502) and its worker is freed.</li>
+      <li><code>fastcgi_read_timeout</code>: nginx returns 504 when wait plus execution exceeds it. The request keeps its worker until PHP finishes or is killed, because PHP only notices the closed connection when it writes output. A 504 frees no capacity.</li>
+      <li>Every pool size sees the same arrivals and the same service draws (common random numbers). Rows differ only by the worker count, so the curves are smooth and a larger pool is never shown as worse.</li>
+    </ul>
+
+    <h3 id="n-wrong">Where each model is wrong</h3>
+    <table class="wrong">
+      <thead><tr><th scope="col">Assumption</th><th scope="col">Reality on a WordPress server</th><th scope="col">Effect</th></tr></thead>
+      <tbody>
+        <tr><td>Erlang C: exponential service (SCV 1)</td><td>PHP times are skewed: most pages are fast, checkout, search and wp-admin are slow. The squared coefficient of variation is often 2 to 5.</td><td>Erlang C under-estimates waits; the Allen-Cunneen approximation scales the mean wait by (1 + SCV) / 2.</td></tr>
+        <tr><td>Erlang C: constant arrival rate</td><td>Traffic is diurnal and bursty: newsletters, sale starts, crawlers, cache purges that send every request to PHP at once.</td><td>Feeding it the daily mean is the worst case. Even at the peak-hour rate, a burst above the pool's capacity builds a queue Erlang C reports as "unbounded" or not at all.</td></tr>
+        <tr><td>Erlang C: infinite queue, no timeouts</td><td>The backlog fills, nginx times out, FPM kills long requests.</td><td>Erlang C cannot say how many 502/504s you get; the simulation can.</td></tr>
+        <tr><td>Both: service time does not depend on load</td><td>When the CPU saturates, or MySQL locks, every request slows down. More workers then add contention, not capacity.</td><td>The CPU check flags this; neither model includes it. Treat results above about 85% CPU as optimistic.</td></tr>
+        <tr><td>Both: one pool, one class</td><td>Slow admin and cron requests can hold workers while fast pages wait behind them.</td><td>Log replay keeps the real per-request times; the planner uses one blended distribution.</td></tr>
+        <tr><td>Simulation: lognormal fitted from two quantiles</td><td>Real tails can be heavier (a 30 s external API call).</td><td>Use Log replay with your own upstream times to check the tail.</td></tr>
+        <tr><td>Log replay: upstream time is service time</td><td><code>$upstream_response_time</code> includes time waiting in the FPM backlog when the pool was already saturated.</td><td>A log captured during an incident inflates service times. Prefer a log from a healthy period, or the 502/504-free part of it.</td></tr>
+      </tbody>
+    </table>
+
+    <h3 id="n-memory">Why memory-only sizing fails, and RSS versus PSS</h3>
+    <p>Dividing free RAM by worker size gives the most workers you can afford, not how many you need. A pool sized only by memory is either far too large (and then CPU or MySQL is the bottleneck) or too small for bursts, and the division does not say which.</p>
+    <p>RSS counts every resident page a process can touch, including OPcache shared memory, shared libraries and copy-on-write pages inherited from the master. Summing RSS across workers counts those pages once per worker. PSS divides each shared page among the processes that map it, so the sum of PSS is the real total. <code>smem -P php-fpm</code> prints PSS; on newer kernels so does <code>/proc/&lt;pid&gt;/smaps_rollup</code>. Using RSS gives a conservative cap.</p>
+
+    <h3 id="n-pm">How the pool settings are chosen</h3>
+    <ul>
+      <li><code>pm.max_children</code>: the smallest pool size whose simulation meets the p95 wait and error targets in the steady run and in the burst run, with growth applied, capped by memory.</li>
+      <li><code>pm</code>: <code>ondemand</code> when several pools share the server and this one averages under 1.5 busy workers; <code>static</code> when one pool owns the server and memory for every worker is reserved anyway; otherwise <code>dynamic</code>.</li>
+      <li>Spare servers: about &radic;a and 2&radic;a, the square-root staffing margin a queue needs to absorb randomness.</li>
+      <li><code>request_terminate_timeout</code> is clamped to <code>fastcgi_read_timeout</code>: after nginx has returned 504, the answer is thrown away. <code>max_execution_time</code> is not a substitute: on Linux it counts CPU time, not time waiting on MySQL or an HTTP call.</li>
+    </ul>
+
+    <h3 id="n-validation">Validation</h3>
+    <p>Generated by <code>scripts/validate.ts</code> and checked in CI; the file is <a href="validation.json">validation.json</a>.</p>
+    <div id="validation" class="validation"><p class="help">Loading validation results</p></div>
+  </article>
+</section>
+</main>
+
+<footer class="foot">
+  <p>MIT licensed. Demo values and the sample log are synthetic. Not affiliated with PHP, nginx or WordPress. <a href="https://github.com/iammehedi1/fpm-capacity-planner#limits">Known limits</a></p>
+</footer>
+<div class="tooltip" id="tooltip" role="presentation" hidden></div>
+</body>
+</html>

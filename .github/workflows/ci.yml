@@ -1,0 +1,75 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    name: unit + golden (Node ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [22, 24]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci
+      - name: Typecheck (tsc strict, CLI + browser)
+        run: npm run typecheck
+      - name: Unit, property and golden tests
+        run: npm test
+      - name: Validation artifact is reproducible (docs/validation.json)
+        run: |
+          npm run validate
+          git diff --exit-code docs/validation.json
+      - name: CLI smoke (exit codes)
+        run: |
+          node dist/src/cli.js --version
+          node dist/src/cli.js plan --json > /dev/null
+          set +e; node dist/src/cli.js plan --ram 4G --reserve db=1.5G --worker-mem 110M --rps 60 --uncached 45% > /dev/null; code=$?; set -e
+          test "$code" = 1
+          node dist/src/cli.js sample-log --hours 0.2 | node dist/src/cli.js replay - --workers 2..12:2 > /dev/null
+
+  reference:
+    name: Erlang C exact reference (Python)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Regenerate the Fraction-based reference and compare
+        run: |
+          python3 scripts/erlang_reference.py > /tmp/ref.json
+          diff /tmp/ref.json test/fixtures/erlang-reference.json
+
+  browser:
+    name: Browser flow under /fpm-capacity-planner/
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+        env:
+          CI: true
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: playwright-report
+          retention-days: 7

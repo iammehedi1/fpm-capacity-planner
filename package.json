@@ -1,6 +1,6 @@
 {
   "name": "fpm-capacity-planner",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "PHP-FPM pool sizing with Erlang C and a seeded queue simulation: memory headroom, burst waits, 504 risk and a generated pool config.",
   "license": "MIT",
   "type": "module",

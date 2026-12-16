@@ -1,6 +1,6 @@
 # Release notes
 
-## Unreleased
+## v1.0.1 - 2026-12-17
 
 Audit and hardening pass; no new features. See `CHANGELOG.md` for the fix list.
 

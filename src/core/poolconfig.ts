@@ -5,7 +5,7 @@ import { fmtMiB } from "./units.js";
 
 const ms = (s: number) => `${Math.round(s * 1000)} ms`;
 
-export function poolConfig(p: Plan, version = "1.0.0"): string {
+export function poolConfig(p: Plan, version = "1.0.1"): string {
   const i = p.input;
   const s = p.settings;
   const L: string[] = [];

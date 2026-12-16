@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.0.1 - 2026-12-17
 
 - Planner validation: reject unsafe pool names (generated config injection), non-finite reserved memory/seed values, and simulations that would exceed 2,000,000 requests or 200,000 burst bins.
 - CLI: reject unsupported `--mem-percentile` values, validate replay `--seed`, `--scale`, `--backlog` and timeout options, and validate `memory --metric` before reading the file. `parseSizeMiB` and `parseDuration` reject overflowing numbers.

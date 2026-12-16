@@ -1,0 +1,91 @@
+{
+  "lines": 58287,
+  "php": 22285,
+  "servedByNginx": 36002,
+  "peakRate": 31.816666666666666,
+  "meanService": 0.314195,
+  "classes": [
+    {
+      "cls": "cart-checkout",
+      "requests": 4348,
+      "php": 4348,
+      "p50": 0.336,
+      "p95": 1.604
+    },
+    {
+      "cls": "frontend",
+      "requests": 22313,
+      "php": 4496,
+      "p50": 0.181,
+      "p95": 0.876
+    },
+    {
+      "cls": "wc-ajax",
+      "requests": 5930,
+      "php": 5930,
+      "p50": 0.119,
+      "p95": 0.605
+    },
+    {
+      "cls": "admin-ajax",
+      "requests": 2617,
+      "php": 2617,
+      "p50": 0.148,
+      "p95": 0.76
+    },
+    {
+      "cls": "wp-admin",
+      "requests": 845,
+      "php": 845,
+      "p50": 0.399,
+      "p95": 2.331
+    },
+    {
+      "cls": "wp-json",
+      "requests": 2686,
+      "php": 2686,
+      "p50": 0.097,
+      "p95": 0.493
+    },
+    {
+      "cls": "wp-cron",
+      "requests": 184,
+      "php": 184,
+      "p50": 0.705,
+      "p95": 5.776
+    },
+    {
+      "cls": "wp-login",
+      "requests": 378,
+      "php": 378,
+      "p50": 0.237,
+      "p95": 0.696
+    },
+    {
+      "cls": "feed",
+      "requests": 926,
+      "php": 471,
+      "p50": 0.145,
+      "p95": 0.396
+    },
+    {
+      "cls": "xmlrpc",
+      "requests": 330,
+      "php": 330,
+      "p50": 0.204,
+      "p95": 0.495
+    },
+    {
+      "cls": "static",
+      "requests": 17730,
+      "php": 0,
+      "p50": 0,
+      "p95": 0
+    }
+  ],
+  "ajax": [
+    "heartbeat",
+    "wpforms_submit",
+    "woof_draw_products"
+  ]
+}

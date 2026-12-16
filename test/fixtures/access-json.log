@@ -1,0 +1,7 @@
+{"time_iso8601":"2026-11-24T09:00:00+00:00","request":"GET /shop/ HTTP/2.0","status":200,"request_time":0.212,"upstream_response_time":"0.209"}
+{"time_iso8601":"2026-11-24T09:00:00+00:00","request":"GET /wp-content/uploads/2026/10/a.webp HTTP/2.0","status":200,"request_time":0.001,"upstream_response_time":"-"}
+{"msec":"1764061201.250","request_method":"POST","request_uri":"/wp-admin/admin-ajax.php","args":"action=heartbeat","status":200,"request_time":0.150,"upstream_response_time":"0.148"}
+{"time_local":"24/Nov/2026:10:00:02 +0100","request":"GET /?wc-ajax=get_refreshed_fragments HTTP/1.1","status":200,"request_time":0.420,"upstream_response_time":"0.300, 0.110"}
+{"time_iso8601":"2026-11-24T09:00:03+00:00","request":"POST /checkout/ HTTP/2.0","status":504,"request_time":60.001,"upstream_response_time":"60.000"}
+{not json at all
+{"request":"GET / HTTP/1.1","status":200}

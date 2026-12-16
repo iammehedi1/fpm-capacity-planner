@@ -1,0 +1,32 @@
+{
+  "verdict": "ok",
+  "required": {
+    "erlang": 16,
+    "sim": 29
+  },
+  "settings": {
+    "pm": "static",
+    "maxChildren": 29,
+    "startServers": 7,
+    "minSpare": 4,
+    "maxSpare": 7,
+    "maxRequests": 500,
+    "processIdleTimeout": 10,
+    "terminateTimeout": 60,
+    "slowlogTimeout": 3,
+    "backlog": 511,
+    "reasons": [
+      "static: one pool owns the server and the memory for every worker is already reserved, so keeping them all forked removes spawn latency during bursts"
+    ]
+  },
+  "memory": {
+    "budgetMiB": 8832,
+    "reservedMiB": 7552,
+    "cap": 96
+  },
+  "findings": [
+    "ok: fits",
+    "info: erlang-gap",
+    "warn: cpu-burst"
+  ]
+}

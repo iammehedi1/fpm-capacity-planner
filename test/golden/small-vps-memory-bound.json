@@ -1,0 +1,37 @@
+{
+  "verdict": "memory-bound",
+  "required": {
+    "erlang": 13,
+    "sim": 24
+  },
+  "settings": {
+    "pm": "static",
+    "maxChildren": 12,
+    "startServers": 6,
+    "minSpare": 3,
+    "maxSpare": 6,
+    "maxRequests": 500,
+    "processIdleTimeout": 10,
+    "terminateTimeout": 60,
+    "slowlogTimeout": 3,
+    "backlog": 511,
+    "reasons": [
+      "max_children capped by memory at 12; the queue model wants 24",
+      "static: one pool owns the server and the memory for every worker is already reserved, so keeping them all forked removes spawn latency during bursts",
+      "request_terminate_timeout set to fastcgi_read_timeout (60s): after nginx has returned 504 nobody will read the answer, so free the worker"
+    ]
+  },
+  "memory": {
+    "budgetMiB": 1408,
+    "reservedMiB": 2688,
+    "cap": 12
+  },
+  "findings": [
+    "fail: memory-bound",
+    "info: erlang-gap",
+    "warn: rss",
+    "fail: cpu",
+    "warn: terminate-off",
+    "warn: burst-errors"
+  ]
+}

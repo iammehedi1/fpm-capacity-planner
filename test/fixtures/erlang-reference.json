@@ -1,0 +1,113 @@
+{
+  "method": "exact Fraction summation, scripts/erlang_reference.py",
+  "cases": [
+    {
+      "workers": 1,
+      "load": 0.5,
+      "load_exact": "0.5",
+      "erlang_c": 0.5
+    },
+    {
+      "workers": 2,
+      "load": 1.0,
+      "load_exact": "1",
+      "erlang_c": 0.3333333333333333
+    },
+    {
+      "workers": 2,
+      "load": 1.5,
+      "load_exact": "1.5",
+      "erlang_c": 0.6428571428571429
+    },
+    {
+      "workers": 5,
+      "load": 4.0,
+      "load_exact": "4",
+      "erlang_c": 0.5541125541125541
+    },
+    {
+      "workers": 8,
+      "load": 6.4,
+      "load_exact": "6.4",
+      "erlang_c": 0.4576449254420161
+    },
+    {
+      "workers": 10,
+      "load": 9.5,
+      "load_exact": "9.5",
+      "erlang_c": 0.8255855781256987
+    },
+    {
+      "workers": 11,
+      "load": 10.0,
+      "load_exact": "10",
+      "erlang_c": 0.6821182046893324
+    },
+    {
+      "workers": 12,
+      "load": 10.0,
+      "load_exact": "10",
+      "erlang_c": 0.44938822429827086
+    },
+    {
+      "workers": 13,
+      "load": 10.0,
+      "load_exact": "10",
+      "erlang_c": 0.28527045303649295
+    },
+    {
+      "workers": 14,
+      "load": 10.0,
+      "load_exact": "10",
+      "erlang_c": 0.17413193359504983
+    },
+    {
+      "workers": 20,
+      "load": 15.0,
+      "load_exact": "15",
+      "erlang_c": 0.1604293874169236
+    },
+    {
+      "workers": 25,
+      "load": 24.0,
+      "load_exact": "24",
+      "erlang_c": 0.7785445449353152
+    },
+    {
+      "workers": 32,
+      "load": 20.25,
+      "load_exact": "20.25",
+      "erlang_c": 0.01060734626197627
+    },
+    {
+      "workers": 50,
+      "load": 45.0,
+      "load_exact": "45",
+      "erlang_c": 0.3638644672069884
+    },
+    {
+      "workers": 64,
+      "load": 60.0,
+      "load_exact": "60",
+      "erlang_c": 0.5068662709757633
+    },
+    {
+      "workers": 100,
+      "load": 90.0,
+      "load_exact": "90",
+      "erlang_c": 0.2169404809063664
+    },
+    {
+      "workers": 100,
+      "load": 99.0,
+      "load_exact": "99",
+      "erlang_c": 0.8827684626100845
+    },
+    {
+      "workers": 150,
+      "load": 120.0,
+      "load_exact": "120",
+      "erlang_c": 0.005054884186649572
+    }
+  ]
+}

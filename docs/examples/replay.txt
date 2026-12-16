@@ -1,0 +1,28 @@
+Log: 26067 lines, 26067 parsed, 0 skipped; 0.50 h
+PHP requests: 10757 (41.3%); served by nginx: 15310
+PHP rate: mean 5.98/s, busiest minute 11.08/s, busiest 10 s 13.60/s
+Upstream time: mean 317 ms, SCV 3.05; whole-second timestamps spread uniformly (seeded)
+
+class           requests   to PHP   share      p50      p95  worker-s
+cart-checkout       2325     2325   21.6%   332 ms  1635 ms      1255
+wc-ajax             3166     3166   29.4%   117 ms   615 ms       605
+frontend            9554     1942   18.1%   183 ms   856 ms       556
+wp-admin             391      391    3.6%   393 ms  2242 ms       271
+admin-ajax          1170     1170   10.9%   139 ms   735 ms       270
+wp-json             1177     1177   10.9%    96 ms   491 ms       180
+wp-cron               78       78    0.7%   845 ms  5489 ms       150
+wp-login             161      161    1.5%   257 ms   748 ms        51
+feed                 386      202    1.9%   154 ms   444 ms        37
+xmlrpc               145      145    1.3%   200 ms   491 ms        33
+static              7514        0    0.0%        -        -         0
+admin-ajax actions by worker time: heartbeat 123s, woof_draw_products 82s, wpforms_submit 66s
+
+Replay (exact trace, seed 1). Erlang C columns use the mean rate and the busiest minute:
+workers |  P(wait)  p95 wait  p99 wait  max wait     504 refused | ErlangC mean ErlangC peak
+      2 |    76.4%    86.5 s    90.4 s    92.1 s  38.99%  24.43% |      8723 ms    unbounded
+      4 |    49.9%   2346 ms   3607 ms   4144 ms   0.00%   0.00% |       164 ms      1757 ms
+      6 |    11.9%    110 ms    423 ms    830 ms   0.00%   0.00% |         0 ms       163 ms
+      8 |     2.1%      0 ms     63 ms    399 ms   0.00%   0.00% |         0 ms         0 ms
+     10 |     0.3%      0 ms      0 ms    122 ms   0.00%   0.00% |         0 ms         0 ms
+     12 |    <0.1%      0 ms      0 ms     45 ms   0.00%   0.00% |         0 ms         0 ms
+     14 |     0.0%      0 ms      0 ms      0 ms   0.00%   0.00% |         0 ms         0 ms

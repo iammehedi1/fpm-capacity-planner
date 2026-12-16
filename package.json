@@ -1,0 +1,28 @@
+{
+  "name": "fpm-capacity-planner",
+  "version": "1.0.0",
+  "description": "PHP-FPM pool sizing with Erlang C and a seeded queue simulation: memory headroom, burst waits, 504 risk and a generated pool config.",
+  "license": "MIT",
+  "type": "module",
+  "private": true,
+  "bin": {
+    "fpm-capacity-planner": "dist/src/cli.js"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsc && node scripts/build-site.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "tsc && node --test dist/test/*.test.js",
+    "test:e2e": "playwright test",
+    "serve": "node scripts/serve.mjs",
+    "cli": "node dist/src/cli.js"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.0",
+    "@types/node": "^26.6.12",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.0.2"
+  }
+}

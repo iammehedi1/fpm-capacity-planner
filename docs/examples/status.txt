@@ -1,0 +1,9 @@
+Pool www (pm dynamic), up 24.0 h, 1036800 requests accepted (12.00/s lifetime average)
+Workers: 3 active / 8 total now, max active 24, max children reached 3
+Listen queue: 0 now, max 37, backlog 511; slow requests 41
+Last request of 5 idle workers: duration p50 182 ms, p95 1290 ms
+CPU share of wall time: 55% (use as --cpu-share)
+Last request memory p95: 22.0 MiB (PHP allocator peak, not RSS; measure workers with smem for --worker-mem)
+! service times come from only 5 finished requests (one per idle worker); prefer access-log upstream times
+! max children reached 3 times since start: the pool has run out of workers
+! max listen queue 37: requests have waited in the socket backlog

@@ -1,0 +1,3 @@
+6 workers, metric PSS, 1 master process excluded
+MiB: min 60.0  p50 69.5  p90 97.0  p95 97.0  max 97.0  mean 76.3
+Plan with: --worker-mem 98M  (p95; workers grow until pm.max_requests recycles them)

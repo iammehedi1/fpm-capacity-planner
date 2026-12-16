@@ -1,0 +1,9 @@
+USER         PID %CPU %MEM    VSZ   RSS TTY      STAT START   TIME COMMAND
+root         812  0.0  0.3 290412 31220 ?        Ss   Nov23   0:21 php-fpm: master process (/etc/php/8.3/fpm/php-fpm.conf)
+www-data   20114  2.1  0.9 312880 98304 ?        S    09:02   0:41 php-fpm: pool www
+www-data   20115  1.9  0.8 310204 91648 ?        S    09:02   0:38 php-fpm: pool www
+www-data   20131  2.4  1.0 318940 112640 ?       S    09:05   0:45 php-fpm: pool www
+www-data   20140  0.7  0.7 305116 80896 ?        S    09:11   0:12 php-fpm: pool www
+www-data   20152  1.1  0.8 309772 88064 ?        S    09:14   0:19 php-fpm: pool www
+www-data   20163  3.0  1.1 322340 120832 ?       R    09:15   0:52 php-fpm: pool www
+deploy     20201  0.0  0.0   6612  2304 pts/0    S+   10:01   0:00 grep --color=auto php-fpm

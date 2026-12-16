@@ -1,0 +1,34 @@
+{
+  "verdict": "ok",
+  "required": {
+    "erlang": 2,
+    "sim": 3
+  },
+  "settings": {
+    "pm": "ondemand",
+    "maxChildren": 3,
+    "startServers": 1,
+    "minSpare": 1,
+    "maxSpare": 2,
+    "maxRequests": 500,
+    "processIdleTimeout": 10,
+    "terminateTimeout": 60,
+    "slowlogTimeout": 2,
+    "backlog": 511,
+    "reasons": [
+      "ondemand: 12 pools share this server and this one averages 0.25 busy workers at peak, so idle workers should exit and return memory",
+      "request_terminate_timeout set to fastcgi_read_timeout (60s): after nginx has returned 504 nobody will read the answer, so free the worker"
+    ]
+  },
+  "memory": {
+    "budgetMiB": 3712,
+    "reservedMiB": 12672,
+    "cap": 58
+  },
+  "findings": [
+    "ok: fits",
+    "info: erlang-gap",
+    "ok: cpu",
+    "warn: timeouts"
+  ]
+}

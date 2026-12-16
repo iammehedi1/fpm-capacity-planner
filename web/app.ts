@@ -11,7 +11,7 @@ import smemExample from "../examples/smem-php-fpm.txt";
 import statusExample from "../examples/fpm-status.json";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
-const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 const tooltip = $("tooltip");
 
 const COLORS = { erlang: "#1d5ea8", steady: "#0b5d45", burst: "#b0530a", red: "#b3261e", ink: "#15211c", amber: "#8a6400" };
@@ -396,7 +396,7 @@ function renderMemory(p: Plan): void {
   if (free > 0) segs.push({ label: "Headroom (page cache, spikes)", mib: free, color: "#ffffff", pattern: true });
   const total = Math.max(i.ramMiB, used);
   $("membar").innerHTML =
-    `<div class="bar" role="img" aria-label="Memory: ${segs.map((s) => `${s.label} ${fmtMiB(s.mib)}`).join(", ")}, of ${fmtMiB(i.ramMiB)} RAM.">` +
+    `<div class="bar" role="img" aria-label="${esc(`Memory: ${segs.map((s) => `${s.label} ${fmtMiB(s.mib)}`).join(", ")}, of ${fmtMiB(i.ramMiB)} RAM.`)}">` +
     segs.map((s) => `<div class="seg" style="flex:${s.mib / total};background:${s.pattern ? "repeating-linear-gradient(135deg,#fff 0 5px,#dfe6e2 5px 7px)" : s.color}"></div>`).join("") +
     `</div><ol>` +
     segs.map((s) => `<li><span class="sw" style="background:${s.pattern ? "repeating-linear-gradient(135deg,#fff 0 3px,#c3cdc7 3px 5px)" : s.color}"></span><span>${esc(s.label)}</span><b>${fmtMiB(s.mib)}</b></li>`).join("") +

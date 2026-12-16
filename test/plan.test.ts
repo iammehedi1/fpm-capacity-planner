@@ -104,6 +104,14 @@ test("input validation", () => {
   assert.throws(() => plan({ ...DEFAULT_INPUT, ramMiB: -1 }), RangeError);
 });
 
+test("input validation rejects unsafe pool names, non-finite inputs and oversized simulations", () => {
+  assert.ok(validateInput({ ...DEFAULT_INPUT, poolName: "www]\nuser = root" }).length > 0);
+  assert.ok(validateInput({ ...DEFAULT_INPUT, reserved: [{ label: "x", mib: Infinity }] }).length > 0);
+  assert.ok(validateInput({ ...DEFAULT_INPUT, seed: NaN }).length > 0);
+  assert.ok(validateInput({ ...DEFAULT_INPUT, burstSeconds: 60_000 }).length > 0);
+  assert.ok(validateInput({ ...DEFAULT_INPUT, peakRps: 1_000_000, uncachedShare: 1, growth: 0, serviceP50: 0.001, serviceP95: 0.001 }).length > 0);
+});
+
 test("replay: synthetic log summary is stable (golden)", () => {
   const lines = [...synthLog({ ...DEFAULT_SYNTH, hours: 0.5, burstAtHour: 0.25, burstMinutes: 5 })];
   const c = collect(lines.join("\n") + "\n");

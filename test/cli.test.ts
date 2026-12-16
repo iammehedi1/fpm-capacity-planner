@@ -53,6 +53,20 @@ test("usage and input errors use exit codes 2 and 3", () => {
   assert.equal(run("memory", "test/fixtures/access-json.log").code, 3);
 });
 
+test("plan rejects pool-name config injection and unsupported memory percentiles", () => {
+  assert.equal(run("plan", "--pool-name", "www]\nuser = root").code, 2);
+  assert.equal(run("plan", "--ps-file", "examples/smem-php-fpm.txt", "--mem-percentile", "84").code, 2);
+  assert.equal(run("memory", "missing.txt", "--metric", "bogus").code, 2);
+});
+
+test("replay rejects malformed numeric options", () => {
+  const base = ["replay", "examples/access-sample.log.gz", "--workers", "2"];
+  assert.equal(run(...base, "--backlog", "abc").code, 2);
+  assert.equal(run(...base, "--seed", "nope").code, 2);
+  assert.equal(run(...base, "--scale", "Infinity").code, 2);
+  assert.equal(run(...base, "--read-timeout", "0").code, 2);
+});
+
 test("replay reads gzip and prints the class table (golden)", () => {
   const r = run("replay", "examples/access-sample.log.gz", "--workers", "2..14:2");
   assert.equal(r.code, 0, r.err);

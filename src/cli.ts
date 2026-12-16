@@ -34,7 +34,7 @@ plan options (defaults in brackets):
   --reserve LABEL=SIZE       memory not available to PHP; repeat (db=5G --reserve redis=512M)
   --worker-mem SIZE          memory per worker [92M]
   --ps-file FILE             or read it from ps/smem output (uses PSS when present)
-  --mem-percentile N         percentile of the ps/smem samples to plan with [95]
+  --mem-percentile N         percentile of the ps/smem samples to plan with: 50, 90, 95 or 100 [95]
   --rps N                    all requests/s at the busiest hour [120]
   --uncached FRACTION        share of requests that reach PHP, 30% or 0.3 [30%]
   --p50 DURATION             PHP service time median [160ms]
@@ -165,11 +165,13 @@ function cmdPlan(args: string[]): number {
       });
     }
     if (s("worker-mem")) { input.workerMiB = parseSizeMiB(s("worker-mem")!); input.workerMetric = "manual"; }
+    const memPercentile = s("mem-percentile") ? int("mem-percentile", s("mem-percentile")!) : 95;
+    if (memPercentile !== 50 && memPercentile !== 90 && memPercentile !== 95 && memPercentile !== 100) throw new RangeError("--mem-percentile must be 50, 90, 95 or 100");
     if (s("ps-file")) {
       const parsed = parseMemory(readText(s("ps-file")!));
       const st = memoryStats(parsed);
       if (!st) throw new InputError(`no worker memory values found in ${s("ps-file")}`);
-      const p = s("mem-percentile") ? int("mem-percentile", s("mem-percentile")!) : 95;
+      const p = memPercentile;
       input.workerMiB = p >= 100 ? st.max : p >= 95 ? st.p95 : p >= 90 ? st.p90 : st.p50;
       input.workerMetric = st.metric;
       notes.push(`worker memory ${input.workerMiB.toFixed(1)} MiB = ${st.metric.toUpperCase()} p${p >= 100 ? "max" : p >= 95 ? 95 : p >= 90 ? 90 : 50} of ${st.count} workers${parsed.excludedMaster ? ` (master excluded)` : ""}`);
@@ -321,22 +323,26 @@ async function cmdReplay(args: string[]): Promise<number> {
   if (v.help) { out(HELP); return 0; }
   const file = positionals[0];
   if (!file) throw new UsageError("replay needs a log file (or - for stdin)");
+  const seed = v.seed ? Number(v.seed) : 1;
+  if (!Number.isInteger(seed)) throw new UsageError("--seed must be an integer");
+  const scale = v.scale ? Number(v.scale) : 1;
+  if (!Number.isFinite(scale) || !(scale > 0)) throw new UsageError("--scale must be a finite number > 0");
+  const backlog = v.backlog ? Number(v.backlog) : 511;
+  if (!Number.isInteger(backlog) || backlog < 1) throw new UsageError("--backlog must be an integer >= 1");
+  const terminateTimeout = v["terminate-timeout"] ? u(() => parseDuration(v["terminate-timeout"] as string)) : 60;
+  const readTimeout = v["read-timeout"] ? u(() => parseDuration(v["read-timeout"] as string)) : 60;
+  if (!Number.isFinite(readTimeout) || !(readTimeout > 0)) throw new UsageError("--read-timeout must be > 0");
+  if (!Number.isFinite(terminateTimeout) || !(terminateTimeout >= 0)) throw new UsageError("--terminate-timeout must be >= 0");
+  const explicitWorkers = v.workers ? u(() => parseWorkerList(v.workers as string)) : null;
   const c = await readLog(file);
   if (!c.parsed) throw new InputError(`no parseable lines in ${file} (${c.errorCount} errors${c.errors[0] ? `, first: line ${c.errors[0].line}: ${c.errors[0].reason}` : ""})`);
   const s = summarize(c);
   if (!s.php) throw new InputError("no request in the log has an upstream time; add $upstream_response_time to the log format");
-  const seed = v.seed ? Number(v.seed) : 1;
-  const scale = v.scale ? Number(v.scale) : 1;
-  if (!(scale > 0)) throw new UsageError("--scale must be > 0");
   const trace = traceWorkload(c, seed);
   const w = scale === 1 ? trace : scaledWorkload(trace, scale, seed + 1);
   const peakA = s.peakRate * scale * s.meanService;
-  const workers = u(() => (v.workers ? parseWorkerList(v.workers as string) : parseWorkerList(`${Math.max(1, Math.floor(peakA * 0.7))}..${Math.ceil(peakA * 2.2) + 6}:${Math.max(1, Math.ceil((peakA * 1.5 + 6) / 16))}`)));
-  const opts = {
-    backlog: v.backlog ? Number(v.backlog) : 511,
-    terminateTimeout: v["terminate-timeout"] ? u(() => parseDuration(v["terminate-timeout"] as string)) : 60,
-    readTimeout: v["read-timeout"] ? u(() => parseDuration(v["read-timeout"] as string)) : 60,
-  };
+  const workers = explicitWorkers ?? u(() => parseWorkerList(`${Math.max(1, Math.floor(peakA * 0.7))}..${Math.ceil(peakA * 2.2) + 6}:${Math.max(1, Math.ceil((peakA * 1.5 + 6) / 16))}`));
+  const opts = { backlog, terminateTimeout, readTimeout };
   const rows = replay(w, workers, opts, { meanRate: s.meanRate * scale, peakRate: s.peakRate * scale, meanService: s.meanService });
   if (v.json) {
     out(JSON.stringify({ version: VERSION, file, seed, scale, mode: scale === 1 ? "trace" : "resampled", summary: { ...s, rate: s.rate }, options: opts, rows: rows.map((r) => ({ ...r, sim: strip(r.sim) })) }, jsonReplacer, 2));
@@ -371,9 +377,10 @@ function cmdMemory(args: string[]): number {
   const { values: v, positionals } = parse(args, { metric: { type: "string" } });
   if (v.help) { out(HELP); return 0; }
   const file = positionals[0] ?? "-";
+  const metricArg = v.metric as MemMetric | undefined;
+  if (metricArg && !["pss", "rss", "uss"].includes(metricArg)) throw new UsageError("--metric must be pss, rss or uss");
   const parsed = parseMemory(readText(file));
-  const metric = (v.metric as MemMetric | undefined) ?? parsed.metric;
-  if (metric && !["pss", "rss", "uss"].includes(metric)) throw new UsageError("--metric must be pss, rss or uss");
+  const metric = metricArg ?? parsed.metric;
   const st = memoryStats(parsed, metric ?? null);
   if (!st) throw new InputError(`no worker memory values found in ${file}`);
   if (v.json) {

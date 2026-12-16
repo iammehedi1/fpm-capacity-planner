@@ -1,5 +1,17 @@
 # Release notes
 
+## Unreleased
+
+Audit and hardening pass; no new features. See `CHANGELOG.md` for the fix list.
+
+**Local checks** (macOS, Node 24.24.0):
+
+- `npm run typecheck` passed.
+- `npm test`: 54 of 54 passed.
+- `npm run validate && git diff --exit-code docs/validation.json`: no diff.
+- `npm run build` passed.
+- `npx playwright test`: 8 of 8 passed (includes a URL-state markup-escaping regression).
+
 ## v1.0.0 - 2026-12-16
 
 First public release: CLI and interactive planner for PHP-FPM pool sizing.

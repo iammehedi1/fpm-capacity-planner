@@ -10,7 +10,13 @@ const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", "
 createServer(async (req, res) => {
   const url = new URL(req.url ?? "/", "http://x");
   if (!url.pathname.startsWith(BASE)) { res.writeHead(302, { location: BASE }).end(); return; }
-  let rel = normalize(decodeURIComponent(url.pathname.slice(BASE.length)));
+  let rel;
+  try {
+    rel = normalize(decodeURIComponent(url.pathname.slice(BASE.length)));
+  } catch {
+    res.writeHead(400).end();
+    return;
+  }
   if (rel.startsWith("..")) { res.writeHead(400).end(); return; }
   if (!rel || rel === "." || rel.endsWith("/")) rel = join(rel, "index.html");
   try {

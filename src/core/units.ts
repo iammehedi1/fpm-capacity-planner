@@ -5,6 +5,7 @@ export function parseSizeMiB(s: string): number {
   const m = /^\s*(\d+(?:\.\d+)?)\s*([KMGT]?)(?:I?B)?\s*$/i.exec(s);
   if (!m) throw new RangeError(`bad size "${s}" (examples: 16G, 512M, 800)`);
   const v = parseFloat(m[1]!);
+  if (!Number.isFinite(v)) throw new RangeError(`bad size "${s}" (examples: 16G, 512M, 800)`);
   const u = m[2]!.toUpperCase();
   return u === "K" ? v / 1024 : u === "G" ? v * 1024 : u === "T" ? v * 1024 * 1024 : v;
 }
@@ -14,6 +15,7 @@ export function parseDuration(s: string): number {
   const m = /^\s*(\d+(?:\.\d+)?)\s*(us|µs|ms|s|m|min|h)?\s*$/i.exec(s);
   if (!m) throw new RangeError(`bad duration "${s}" (examples: 120ms, 2s, 60)`);
   const v = parseFloat(m[1]!);
+  if (!Number.isFinite(v)) throw new RangeError(`bad duration "${s}" (examples: 120ms, 2s, 60)`);
   switch ((m[2] ?? "s").toLowerCase()) {
     case "us":
     case "µs":
@@ -50,8 +52,9 @@ export function fmtMs(seconds: number): string {
 
 export function fmtPct(f: number, digits = 1): string {
   if (!Number.isFinite(f)) return "-";
-  if (f > 0 && f < 0.0005 && digits <= 2) return "<0.1%";
-  return `${(f * 100).toFixed(digits)}%`;
+  const pct = f * 100;
+  if (pct > 0 && Number(pct.toFixed(digits)) === 0) return `<${(10 ** -digits).toFixed(digits)}%`;
+  return `${pct.toFixed(digits)}%`;
 }
 
 export function fmtMiB(mib: number): string {

@@ -4,7 +4,7 @@ import { ajaxAction, classify, parseLine, parseTimeLocal, parseUpstreamTime, typ
 import { parseFpmStatus } from "../src/core/fpm-status.js";
 import { memoryStats, parseMemory } from "../src/core/memory.js";
 import { createRng } from "../src/core/rng.js";
-import { parseDuration, parseFraction, parseSizeMiB } from "../src/core/units.js";
+import { fmtPct, parseDuration, parseFraction, parseSizeMiB } from "../src/core/units.js";
 import { collect, summarize } from "../src/core/replay.js";
 import { close, readRepo } from "./helpers.js";
 
@@ -46,6 +46,11 @@ test("units", () => {
   assert.equal(parseFraction("35%"), 0.35);
   assert.throws(() => parseFraction("135%"), RangeError);
   assert.throws(() => parseSizeMiB("lots"), RangeError);
+  assert.throws(() => parseSizeMiB("9".repeat(400)), RangeError);
+  assert.throws(() => parseDuration("9".repeat(400)), RangeError);
+  assert.equal(fmtPct(0.0004, 2), "0.04%");
+  assert.equal(fmtPct(0.00004, 2), "<0.01%");
+  assert.equal(fmtPct(0.0004, 0), "<1%");
 });
 
 test("log: time_local with offsets, fractional seconds", () => {
@@ -53,6 +58,9 @@ test("log: time_local with offsets, fractional seconds", () => {
   assert.equal(parseTimeLocal("24/Nov/2026:04:00:00 -0500"), Date.UTC(2026, 10, 24, 9) / 1000);
   assert.equal(parseTimeLocal("24/Nov/2026:09:00:00.250 +0000"), Date.UTC(2026, 10, 24, 9) / 1000 + 0.25);
   assert.equal(parseTimeLocal("24/Foo/2026:09:00:00 +0000"), null);
+  assert.equal(parseTimeLocal("31/Feb/2026:09:00:00 +0000"), null);
+  assert.equal(parseTimeLocal("24/Nov/2026:24:00:00 +0000"), null);
+  assert.equal(parseTimeLocal("24/Nov/2026:09:00:00 +2400"), null);
 });
 
 test("log: upstream_response_time lists are summed, '-' means nginx served it", () => {
@@ -89,6 +97,20 @@ test("log: JSON lines (iso8601, msec, time_local, args) and bad lines", () => {
   assert.deepEqual(s.topAjaxActions.map((a) => a.action), ["heartbeat"]);
   const wc = s.classes.find((x) => x.cls === "wc-ajax")!;
   close(wc.mean, 0.41, 1e-12);
+});
+
+test("log: JSON null/empty msec falls back and fractional time_local is not wholeSecond", () => {
+  const base = { request: "GET / HTTP/1.1", status: 200 };
+  const nullMsec = parseLine(JSON.stringify({ ...base, msec: null, time_iso8601: "2026-11-24T09:00:00+00:00" })) as LogRecord;
+  assert.equal(nullMsec.time, Date.UTC(2026, 10, 24, 9) / 1000);
+  assert.equal(nullMsec.wholeSecond, true);
+  const emptyMsec = parseLine(JSON.stringify({ ...base, msec: "", time_iso8601: "2026-11-24T09:00:00+00:00" })) as LogRecord;
+  assert.equal(emptyMsec.time, Date.UTC(2026, 10, 24, 9) / 1000);
+  const fracLocal = parseLine(JSON.stringify({ ...base, time_local: "24/Nov/2026:09:00:00.250 +0000" })) as LogRecord;
+  assert.equal(fracLocal.wholeSecond, false);
+  close(fracLocal.time, Date.UTC(2026, 10, 24, 9) / 1000 + 0.25, 1e-12);
+  const wholeLocal = parseLine(JSON.stringify({ ...base, time_local: "24/Nov/2026:09:00:00 +0000" })) as LogRecord;
+  assert.equal(wholeLocal.wholeSecond, true);
 });
 
 test("log: WordPress route classes", () => {
@@ -148,4 +170,17 @@ test("FPM status JSON: measured values and warnings", () => {
   assert.ok(f.warnings.some((w) => w.includes("max children reached")));
   assert.throws(() => parseFpmStatus("pool: www"), SyntaxError);
   assert.throws(() => parseFpmStatus('{"pool":"www"}'), SyntaxError);
+});
+
+test("FPM status: non-numeric counters rejected and malformed process rows skipped", () => {
+  assert.throws(() => parseFpmStatus('{"accepted conn":"x","start since":10}'), SyntaxError);
+  assert.throws(() => parseFpmStatus('{"accepted conn":10}'), SyntaxError);
+  const text = JSON.stringify({
+    "accepted conn": 10,
+    "start since": 100,
+    processes: [null, 5, { state: "Idle", requests: 1, "request duration": 200000 }],
+  });
+  const f = parseFpmStatus(text);
+  assert.equal(f.sampledRequests, 1);
+  close(f.serviceP50!, 0.2, 1e-12);
 });

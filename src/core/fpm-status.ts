@@ -47,10 +47,14 @@ export function parseFpmStatus(text: string): StatusFacts {
   if (typeof o !== "object" || o === null || !("accepted conn" in o)) {
     throw new SyntaxError('no "accepted conn" key: this does not look like PHP-FPM status JSON');
   }
-  const warnings: string[] = [];
-  const uptime = num(o, "start since");
   const accepted = num(o, "accepted conn");
-  const procs = Array.isArray(o.processes) ? (o.processes as Json[]) : [];
+  const uptime = num(o, "start since");
+  if (!Number.isFinite(accepted) || !Number.isFinite(uptime)) {
+    throw new SyntaxError('no numeric "accepted conn" or "start since": this does not look like PHP-FPM status JSON');
+  }
+  const warnings: string[] = [];
+  const rawProcs = o.processes;
+  const procs = Array.isArray(rawProcs) ? (rawProcs as unknown[]).filter((p): p is Json => typeof p === "object" && p !== null) : [];
   if (!procs.length) warnings.push("no per-process data: add &full to the status URL to sample request durations, CPU and memory");
 
   const idle = procs.filter((p) => String(p.state).toLowerCase() === "idle" && num(p, "requests") > 0);

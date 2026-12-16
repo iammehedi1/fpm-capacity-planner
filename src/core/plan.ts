@@ -152,9 +152,24 @@ export function validateInput(i: PlanInput): string[] {
   if (!(i.growth >= 0)) e.push("growth must be >= 0");
   if (!(i.max504Share >= 0 && i.max504Share < 1)) e.push("max 504 share must be in [0, 1)");
   if (!Number.isInteger(i.pools) || i.pools < 1) e.push("pools must be an integer >= 1");
-  if (i.reserved.some((r) => !(r.mib >= 0))) e.push("reserved memory entries must be >= 0");
+  if (!Number.isFinite(i.seed)) e.push("seed must be a finite number");
+  if (!/^[A-Za-z0-9_.-]{1,40}$/.test(i.poolName)) e.push("pool name must be 1-40 characters: letters, digits, dot, dash or underscore");
+  if (i.reserved.some((r) => !Number.isFinite(r.mib) || r.mib < 0)) e.push("reserved memory entries must be finite and >= 0");
+  const mean = lognormalMean(i);
   const lambda = i.peakRps * i.uncachedShare * (1 + i.growth);
-  if (lambda * lognormalMean(i) > 5000) e.push("offered load above 5000 busy workers: out of range for one pool");
+  if (lambda * mean > 5000) e.push("offered load above 5000 busy workers: out of range for one pool");
+  const steadySeconds = lambda > 0 ? Math.max(300, STEADY_TARGET_REQUESTS / lambda) : 300;
+  let expectedArrivals = lambda * steadySeconds;
+  let burstBins = 0;
+  if (i.burstMultiplier > 1 && i.burstSeconds > 0 && lambda > 0) {
+    const dur = Math.max(1, Math.round(i.burstSeconds));
+    const gap = Math.max(300, 3 * dur);
+    const period = gap + dur;
+    const episodes = Math.min(40, Math.max(1, Math.ceil(BURST_TARGET_REQUESTS / (lambda * i.burstMultiplier * dur))));
+    burstBins = period * episodes;
+    expectedArrivals += lambda * (gap + i.burstMultiplier * dur) * episodes;
+  }
+  if (expectedArrivals > 2_000_000 || burstBins > 200_000) e.push("simulation would exceed 2,000,000 requests or 200,000 burst bins; shorten the burst, lower the rate or raise the service time");
   return e;
 }
 

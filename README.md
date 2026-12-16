@@ -94,7 +94,7 @@ flowchart LR
 ## Verification
 
 - Erlang C matches the published worked example (100 calls per 30 min, 180 s handle time): P(wait) 0.682118, 0.449388, 0.28527, 0.174132 for 11 to 14 agents. An exact rational reference (`scripts/erlang_reference.py`) agrees to about 1e-15 relative error.
-- The simulation converges to Erlang C on M/M/12 (p95 error 22.7% at 1e4, 2.0% at 1e6 requests), matches Pollaczek-Khinchine for M/G/1 (0.25%), and agrees with a naive reference simulator on 200 random cases.
+- The simulation converges to Erlang C on M/M/12 (mean-wait error 22.7% at 1e4, 2.0% at 1e6 requests), matches Pollaczek-Khinchine for M/G/1 (0.25%), and agrees with a naive reference simulator on 200 random cases.
 - All of this is regenerated in CI into [docs/validation.json](docs/validation.json) and diffed.
 
 ## Features
@@ -112,9 +112,9 @@ flowchart LR
 
 | Check | Where |
 | --- | --- |
-| Unit tests (48: Erlang C reference, sim convergence, parsers, config goldens, CLI goldens) | CI, Node 22 and 24 |
+| Unit tests (54: Erlang C reference, sim convergence, parsers, config goldens, CLI goldens, dev server) | CI, Node 22 and 24 |
 | Exact Erlang C reference regenerated with Python 3.13 and diffed | CI |
-| Browser tests (Playwright Chromium): CLI parity, URL state, paste, keyboard, replay, 390 px | CI |
+| Browser tests (Playwright Chromium): CLI parity, URL state escaping, paste, keyboard, replay, 390 px | CI |
 
 Parsers are tested on synthetic fixtures: PHP-FPM `/status?json&full` output in the documented field layout, nginx `combined` logs with `$request_time`/`$upstream_response_time` appended, and JSON-lines logs.
 
@@ -129,7 +129,7 @@ Parsers are tested on synthetic fixtures: PHP-FPM `/status?json&full` output in 
 - Service times are an input, not predicted. If the CPU saturates, real waits are worse than the simulation shows; the CPU finding warns when that happens.
 - One pool is planned at a time. For several pools, plan each with its share of memory.
 - Worker memory grows over a worker's life; plan with a high percentile and keep `pm.max_requests`.
-- The log replay needs `$upstream_response_time` (or `$request_time`) in the log. Whole-second timestamps are spread with seeded jitter.
+- The log replay needs `$upstream_response_time` in the log (`$request_time` is parsed but not substituted for it). Whole-second timestamps are spread with seeded jitter.
 - All sample data in this repo is synthetic. Review generated configs before use.
 
 ## Related tools

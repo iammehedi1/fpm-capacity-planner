@@ -26,6 +26,15 @@ test("plan renders and matches the CLI for the same inputs and seed", async ({ p
   expect(errors).toEqual([]);
 });
 
+test("reserved labels from a shared URL cannot inject markup", async ({ page }) => {
+  const evil = 'x"><img src=x onerror="window.__xss=1">';
+  await page.goto(`./#planner?res=${encodeURIComponent(`${evil}~256`)}`);
+  await ready(page);
+  await expect(page.locator('#reserved-list input[data-r="label"]')).toHaveValue(evil);
+  await expect(page.locator("#reserved-list img")).toHaveCount(0);
+  expect(await page.evaluate(() => (window as unknown as { __xss?: number }).__xss)).toBeUndefined();
+});
+
 test("inputs recompute, persist in the URL, and validate", async ({ page }) => {
   await page.goto("./");
   await ready(page);

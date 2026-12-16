@@ -42,8 +42,17 @@ export function parseTimeLocal(s: string): number | null {
   if (!m) return null;
   const mon = MONTHS[m[2]!];
   if (mon === undefined) return null;
-  const utc = Date.UTC(+m[3]!, mon, +m[1]!, +m[4]!, +m[5]!, +m[6]!) / 1000 + (m[7] ? parseFloat(m[7]) : 0);
-  const off = (+m[9]! * 60 + +m[10]!) * 60 * (m[8] === "-" ? -1 : 1);
+  const year = +m[3]!, day = +m[1]!, hour = +m[4]!, minute = +m[5]!, second = +m[6]!;
+  const offH = +m[9]!, offM = +m[10]!;
+  if (hour > 23 || minute > 59 || second > 59 || offH > 23 || offM > 59) return null;
+  const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  const days = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][mon]!;
+  if (day < 1 || day > days) return null;
+  const dt = new Date(0);
+  dt.setUTCFullYear(year, mon, day);
+  dt.setUTCHours(hour, minute, second, 0);
+  const utc = dt.getTime() / 1000 + (m[7] ? parseFloat(m[7]) : 0);
+  const off = (offH * 60 + offM) * 60 * (m[8] === "-" ? -1 : 1);
   return utc - off;
 }
 
@@ -118,18 +127,27 @@ function parseJsonLine(s: string): LogRecord | string {
   }
   let time: number | null = null;
   let wholeSecond = true;
-  if (o.msec !== undefined && Number.isFinite(Number(o.msec))) {
-    time = Number(o.msec);
+  const msec = o.msec;
+  const msecN = typeof msec === "number" ? msec : typeof msec === "string" && msec.trim() !== "" ? Number(msec) : NaN;
+  if (Number.isFinite(msecN)) {
+    time = msecN;
     wholeSecond = false;
-  } else if (typeof o.time_iso8601 === "string" || typeof o["@timestamp"] === "string" || typeof o.timestamp === "string") {
-    const v = String(o.time_iso8601 ?? o["@timestamp"] ?? o.timestamp);
-    const ms = Date.parse(v);
-    if (Number.isFinite(ms)) {
-      time = ms / 1000;
-      wholeSecond = !/\d\.\d/.test(v);
+  } else {
+    const iso = typeof o.time_iso8601 === "string" ? o.time_iso8601 : typeof o["@timestamp"] === "string" ? o["@timestamp"] : typeof o.timestamp === "string" ? o.timestamp : null;
+    if (iso !== null) {
+      const ms = Date.parse(iso);
+      if (Number.isFinite(ms)) {
+        time = ms / 1000;
+        wholeSecond = !/\d\.\d/.test(iso);
+      }
     }
-  } else if (typeof o.time_local === "string") {
-    time = parseTimeLocal(o.time_local);
+    if (time === null && typeof o.time_local === "string") {
+      const t = parseTimeLocal(o.time_local);
+      if (t !== null) {
+        time = t;
+        wholeSecond = !/\.\d/.test(o.time_local);
+      }
+    }
   }
   if (time === null) return "no usable timestamp (msec, time_iso8601 or time_local)";
   let req: { method: string; path: string; query: string } | null = null;
